@@ -89,8 +89,7 @@ func hasModelConfiguration(m *config.ModelConfig) bool {
 	authMethod := strings.ToLower(strings.TrimSpace(m.AuthMethod))
 	apiKey := strings.TrimSpace(m.APIKey())
 
-	usesStoredAuth := authMethod == "oauth" || authMethod == "token"
-	if usesStoredAuth {
+	if authMethod == "oauth" || authMethod == "token" {
 		if configured, checked := hasStoredOAuthCredential(m); checked {
 			return configured
 		}
@@ -110,23 +109,7 @@ func hasModelConfiguration(m *config.ModelConfig) bool {
 		return true
 	}
 
-	if apiKey != "" {
-		return true
-	}
-	if usesStoredAuth {
-		return false
-	}
-	apiBase := strings.TrimSpace(m.APIBase)
-	if apiBase == "" {
-		return false
-	}
-	switch providers.NormalizeProvider(protocol) {
-	case "anthropic", "anthropic-messages", "alibaba-coding-anthropic":
-		return false
-	}
-	defaultBase := providers.DefaultAPIBaseForProtocol(protocol)
-	return defaultBase == "" ||
-		normalizeAPIBaseForCompare(apiBase) != normalizeAPIBaseForCompare(defaultBase)
+	return apiKey != ""
 }
 
 func hasStoredOAuthCredential(m *config.ModelConfig) (bool, bool) {

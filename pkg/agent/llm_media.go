@@ -152,8 +152,9 @@ func (p *Pipeline) routeMediaTurn(ts *turnState, exec *turnExecution) error {
 	if provider, err := providerForFallbackCandidate(
 		ts.agent,
 		ts.agent.Provider,
-		ts.agent.Candidates,
-		firstCandidate,
+		targetCandidates,
+		firstCandidate.Provider,
+		firstCandidate.Model,
 	); err != nil {
 		return err
 	} else if provider != nil {

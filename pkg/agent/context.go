@@ -22,6 +22,10 @@ import (
 )
 
 type ContextBuilder struct {
+	// fixedPrompt, when set, replaces the whole system prompt (used by the
+	// restricted persona agent so no identity/workspace/runtime details leak).
+	fixedPrompt func() string
+
 	workspace      string
 	skillsLoader   *skills.SkillsLoader
 	memory         *MemoryStore
@@ -248,6 +252,18 @@ func (cb *ContextBuilder) buildSystemPromptParts(opts systemPromptBuildOptions) 
 		}
 	}
 
+	if cb.fixedPrompt != nil {
+		add(PromptPart{
+			ID:      "kernel.identity",
+			Layer:   PromptLayerKernel,
+			Slot:    PromptSlotIdentity,
+			Source:  PromptSource{ID: PromptSourceKernel, Name: "identity"},
+			Title:   "identity",
+			Content: cb.fixedPrompt(),
+		})
+		return stack.Parts()
+	}
+
 	// Core identity section
 	add(PromptPart{
 		ID:      "kernel.identity",
@@ -345,6 +361,9 @@ Each part separated by the marker will be sent as an independent message.`,
 // and source files haven't changed, otherwise builds and caches it.
 // Source file changes are detected via mtime checks (cheap stat calls).
 func (cb *ContextBuilder) BuildSystemPromptWithCache() string {
+	if cb.fixedPrompt != nil {
+		return cb.BuildSystemPrompt() // always fresh: PROFILE.md can change at any time
+	}
 	// Try read lock first — fast path when cache is valid
 	cb.systemPromptMutex.RLock()
 	if cb.cachedSystemPrompt != "" && !cb.sourceFilesChangedLocked() {
@@ -800,9 +819,17 @@ func formatCurrentSenderLine(senderID, senderDisplayName string) string {
 }
 
 func (cb *ContextBuilder) buildDynamicContext(
-	channel, chatID, senderID, senderDisplayName string,
+	channel, chatID, senderID, senderDisplayName, sessionKey string,
 ) string {
 	now := time.Now().Format("2006-01-02 15:04 (Monday)")
+	if cb.fixedPrompt != nil {
+		// Restricted agent: no runtime/OS/session details.
+		out := fmt.Sprintf("## Current Time\n%s", now)
+		if senderLine := formatCurrentSenderLine("", senderDisplayName); senderLine != "" {
+			out += fmt.Sprintf("\n\n## Current Sender\n%s", senderLine)
+		}
+		return out
+	}
 	rt := fmt.Sprintf("%s %s, Go %s", runtime.GOOS, runtime.GOARCH, runtime.Version())
 
 	var sb strings.Builder
@@ -810,6 +837,9 @@ func (cb *ContextBuilder) buildDynamicContext(
 
 	if channel != "" && chatID != "" {
 		fmt.Fprintf(&sb, "\n\n## Current Session\nChannel: %s\nChat ID: %s", channel, chatID)
+		if sessionKey != "" {
+			fmt.Fprintf(&sb, "\nSession: %s", sessionKey)
+		}
 	}
 	if senderLine := formatCurrentSenderLine(senderID, senderDisplayName); senderLine != "" {
 		fmt.Fprintf(&sb, "\n\n## Current Sender\n%s", senderLine)
@@ -915,6 +945,7 @@ func (cb *ContextBuilder) BuildMessagesFromPrompt(req PromptBuildRequest) []prov
 			req.ChatID,
 			req.SenderID,
 			req.SenderDisplayName,
+			req.SessionKey,
 		)
 		dynamicChars = len(dynamicCtx)
 		runtimePart := PromptPart{
@@ -1328,4 +1359,13 @@ func (cb *ContextBuilder) GetSkillsInfo() map[string]any {
 		"available": len(allSkills),
 		"names":     skillNames,
 	}
+}
+
+// SetFixedSystemPrompt replaces the whole system prompt with fn()'s result.
+// Used by the persona agent; pass nil to restore the normal prompt.
+func (cb *ContextBuilder) SetFixedSystemPrompt(fn func() string) {
+	cb.systemPromptMutex.Lock()
+	cb.fixedPrompt = fn
+	cb.cachedSystemPrompt = ""
+	cb.systemPromptMutex.Unlock()
 }

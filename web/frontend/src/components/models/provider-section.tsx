@@ -12,13 +12,8 @@ interface ProviderSectionProps {
   models: ModelInfo[]
   onEdit: (model: ModelInfo) => void
   onSetDefault: (model: ModelInfo) => void
-  onToggleFallback: (model: ModelInfo) => void
   onDelete: (model: ModelInfo) => void
-  fallbackChain: string[]
-  defaultModelName: string
-  defaultModelEntryCount: number
-  defaultChainAllowedModelNames: Set<string>
-  fallbackDefaultConflictModelNames: Set<string>
+  settingDefaultIndex: number | null
 }
 
 export function ProviderSection({
@@ -26,13 +21,8 @@ export function ProviderSection({
   models,
   onEdit,
   onSetDefault,
-  onToggleFallback,
   onDelete,
-  fallbackChain,
-  defaultModelName,
-  defaultModelEntryCount,
-  defaultChainAllowedModelNames,
-  fallbackDefaultConflictModelNames,
+  settingDefaultIndex,
 }: ProviderSectionProps) {
   const [open, setOpen] = useState(true)
 
@@ -66,24 +56,12 @@ export function ProviderSection({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {models.map((model) => (
             <ModelCard
-              key={model.index}
+              key={model.model_name}
               model={model}
               onEdit={onEdit}
               onSetDefault={onSetDefault}
-              onToggleFallback={onToggleFallback}
               onDelete={onDelete}
-              inFallbackChain={fallbackChain.includes(model.model_name)}
-              isDefault={defaultModelName === model.model_name}
-              deleteDisabled={
-                defaultModelName === model.model_name &&
-                defaultModelEntryCount <= 1
-              }
-              defaultChainAllowed={defaultChainAllowedModelNames.has(
-                model.model_name,
-              )}
-              fallbackDefaultConflict={fallbackDefaultConflictModelNames.has(
-                model.model_name,
-              )}
+              settingDefault={settingDefaultIndex === model.index}
             />
           ))}
         </div>

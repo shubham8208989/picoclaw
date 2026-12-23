@@ -5,8 +5,9 @@ package commands
 // Definitions are stateless — runtime dependencies are provided
 // via the Runtime parameter passed to handlers at execution time.
 func BuiltinDefinitions() []Definition {
-	return []Definition{
+	defs := []Definition{
 		startCommand(),
+		personaCommand(),
 		helpCommand(),
 		stopCommand(),
 		showCommand(),
@@ -20,4 +21,5 @@ func BuiltinDefinitions() []Definition {
 		subagentsCommand(),
 		reloadCommand(),
 	}
+	return append(defs, hermesCommands()...)
 }
